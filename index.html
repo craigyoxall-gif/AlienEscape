@@ -3,6 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#0b0e10">
 <title>Alien Escape</title>
 <style>
   html,body{margin:0;height:100%;background:#0b0e10;overflow:hidden;overscroll-behavior:none;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none;-webkit-tap-highlight-color:transparent}
@@ -661,7 +665,7 @@ function resize(){
   const vw=innerWidth,vh=innerHeight;turned=touch&&vh>vw; // a phone held upright gets the game sideways
   // the picture is always 540 tall. A wider screen sees further ahead instead of getting bars at the sides
   const long=turned?vh:vw,short=turned?vw:vh;WW=Math.round(Math.max(W,Math.min(1440,H*long/short)));MXX=(WW-W)/2;
-  const s=Math.min(long/WW,short/H),d=Math.min(devicePixelRatio||1,Q.sharp[Q.now]),I=getComputedStyle(document.getElementById('notch')),px=k=>(parseFloat(I[k])||0)/s;
+  const s=Math.min(long/WW,short/H),d=Math.min(devicePixelRatio||1,Math.max(Q.sharp[Q.now],Math.sqrt([2.1e6,1.3e6,.75e6][Q.now]/(WW*H*s*s)))),I=getComputedStyle(document.getElementById('notch')),px=k=>(parseFloat(I[k])||0)/s;
   SFL=px(turned?'paddingTop':'paddingLeft');SFR=px(turned?'paddingBottom':'paddingRight');
   cv.style.width=WW*s+'px'; cv.style.height=H*s+'px';
   const nw=Math.round(WW*s*d),nh=Math.round(H*s*d);if(cv.width!==nw||cv.height!==nh){cv.width=nw;cv.height=nh}view=cv.width/WW;
@@ -1914,8 +1918,11 @@ const rest=()=>{for(const k in keys)keys[k]=false;drag=null;if(G.state==='play')
 addEventListener('blur',rest);
 document.addEventListener('visibilitychange',()=>{if(document.hidden){rest();if(Snd.ac)Snd.ac.suspend()}else if(Snd.ac)Snd.ac.resume()});
 /* Touch: drag anywhere to fly, tap the round buttons to pause or mute. Positions are in game units, whichever way up the phone is. */
-const BUTTONS=[{id:'pause',x:W-42,y:508},{id:'mute',x:W-104,y:508}];
-const shown=b=>touch&&!G.ward&&(b.id==='mute'||G.state==='play');
+const BUTTONS=[{id:'full',x:0,y:508},{id:'pause',x:W-42,y:508},{id:'mute',x:W-104,y:508}];
+const shown=b=>touch&&!G.ward&&(b.id==='mute'||(b.id==='full'?canFull&&(G.state==='title'||G.paused):G.state==='play'));
+const canFull=!!(document.fullscreenEnabled&&document.documentElement.requestFullscreen);let askedFull=false;
+function goFull(on){askedFull=true;if(!canFull)return;try{if(!on){if(document.fullscreenElement)document.exitFullscreen();return}if(document.fullscreenElement)return;document.documentElement.requestFullscreen({navigationUI:'hide'}).then(()=>{try{const L=screen.orientation&&screen.orientation.lock&&screen.orientation.lock('landscape');if(L)L.catch(()=>{})}catch(_){}resize()},()=>{})}catch(_){}}
+document.addEventListener('fullscreenchange',()=>{resize();setTimeout(resize,250);setTimeout(resize,800)});
 function toGame(e){const r=cv.getBoundingClientRect();return turned?[(e.clientY-r.top)/r.height*WW,(r.right-e.clientX)/r.width*H]:[(e.clientX-r.left)/r.width*WW,(e.clientY-r.top)/r.height*H]}
 let drag=null,tap=null;
 cv.addEventListener('pointerdown',e=>{
@@ -1936,14 +1943,15 @@ cv.addEventListener('pointermove',e=>{
   if(P&&!P.dead&&P.ctrl&&!G.paused){const k=P.net>0?.5:1.3;P.x+=(x-drag.x)*k;P.y+=(y-drag.y)*k}drag.x=x;drag.y=y;
 });
 cv.addEventListener('pointerup',e=>{
-  Snd.init();const [x,y]=toGame(e);if(hand){wardUp(e,x-MXX,y);return}if(drag&&e.pointerId===drag.id)drag=null;
-  if(tap&&e.pointerId===tap.id){const b=tap.b,ok=hypot(x-tap.x,y-tap.y)<16&&performance.now()-tap.t<600;tap=null;if(ok){if(b.id==='mute')Snd.mute();else G.paused=!G.paused}}
+  Snd.init();if(e.pointerType==='touch'&&!askedFull&&!(tap&&tap.b.id==='full'))goFull(true);const [x,y]=toGame(e);if(hand){wardUp(e,x-MXX,y);return}if(drag&&e.pointerId===drag.id)drag=null;
+  if(tap&&e.pointerId===tap.id){const b=tap.b,ok=hypot(x-tap.x,y-tap.y)<16&&performance.now()-tap.t<600;tap=null;if(ok){if(b.id==='mute')Snd.mute();else if(b.id==='full')goFull(!document.fullscreenElement);else G.paused=!G.paused}}
 });
 cv.addEventListener('pointercancel',e=>{hand=null;V.tgt[V.tab]=Math.round(V.tgt[V.tab]);if(drag&&e.pointerId===drag.id)drag=null;tap=null});
 cv.addEventListener('contextmenu',e=>e.preventDefault());
 function drawButtons(c){
   for(const b of BUTTONS){if(!shown(b))continue;c.save();c.translate(b.x,b.y);c.globalAlpha=G.paused?1:.82;c.fillStyle='rgba(9,13,15,.8)';c.beginPath();c.arc(0,0,23,0,TAU);c.fill();c.strokeStyle='#8d989a';c.lineWidth=1.6;c.stroke();c.fillStyle=c.strokeStyle='#f1ecd9';c.lineWidth=2.4;c.lineCap='round';
     if(b.id==='pause'){if(G.paused){poly(c,[-6,-10,11,0,-6,10]);c.fill()}else{c.fillRect(-8,-9,5.4,18);c.fillRect(2.6,-9,5.4,18)}}
+    else if(b.id==='full'){const k=document.fullscreenElement?-1:1;c.lineJoin='round';c.beginPath();for(const [x,y] of [[-1,-1],[1,-1],[1,1],[-1,1]]){const A=k>0?9:4,B1=k>0?3.6:9.6;c.moveTo(x*A,y*B1);c.lineTo(x*A,y*A);c.lineTo(x*B1,y*A)}c.stroke()}
     else{poly(c,[-12,-4.4,-6.6,-4.4,0,-10,0,10,-6.6,4.4,-12,4.4]);c.fill();c.beginPath();if(Snd.muted){c.moveTo(5,-5);c.lineTo(13,5);c.moveTo(13,-5);c.lineTo(5,5)}else{c.arc(1,0,6.4,-.8,.8);c.moveTo(1+11*cos(-.8),11*sin(-.8));c.arc(1,0,11,-.8,.8)}c.stroke()}
     c.restore()}
 }
@@ -2379,7 +2387,8 @@ function drawIntro(c){
     const pop=t<2.98?peek-dip:lerp(.32,1,full);
     let look={x:sin(T*.9)*.2,y:0};if(t>1.5&&t<2.98)look={x:t<2.2?-1:1,y:.2};else if(t>=3.0&&t<4.1)look={x:t<3.6?-.8:.5,y:0};else if(t>=4.1)look=t>6.35&&t<7.5?{x:.8,y:-1}:{x:1,y:0};
     const shakeX=t>6.0&&t<7.85?sin(T*70)*1.8*seg(t,6,6.4):0;
-    drawCraft(c,I.x+shakeX,I.y+(t>6.4?sin(T*8)*3:0),{scale:1.7,t:T,pop,arm:back(seg(t,4.15,4.5)),look,tier:1,recoil:I.recoil,power:seg(t,3.2,6.4),
+    const lit=menu?1:t<.7?(floor(t*26)%3?1:.25)*(1-t/.7):0,go=t>1?max(0,t-(loadout.craft==='manta'?6.35:3.2)):undefined;
+    drawCraft(c,I.x+shakeX,I.y+(t>6.4?sin(T*8)*3:0),{B:chamberShip(go),lit,scale:1.7,t:T,pop,arm:back(seg(t,4.15,4.5)),look,tier:1,recoil:I.recoil,power:seg(t,3.2,6.4),
       blink:(t>3.75&&t<3.86),mood:t>6.3&&t<7.1?'wide':t>6?'happy':t>4.1?'':t>3.0?'happy':'',tilt:t>7.85?(t<8.15?-.12:.16):0,lag:t>8.1?-1.4:0,shut:1-seg(t,1.05,1.5)});
   };
   keepBaking();drawShip();
@@ -2397,7 +2406,7 @@ function drawIntro(c){
   drawSection(c);c.restore();
   if(!I.open&&I.hits)drawImpact(c,I.hx,I.hy,I.hits,t-I.ht);
   if(I.open)drawBreachLip(c,0,I.at);
-  if(I.x>800&&I.open){c.save();const p=HOLE;poly(c,p);c.clip();drawCraft(c,I.x,I.y,{scale:1.7,t:T,arm:1,look:{x:1,y:0},tier:1,mood:'happy',tilt:.16,lag:-1.4});c.restore()}
+  if(I.x>800&&I.open){c.save();const p=HOLE;poly(c,p);c.clip();drawCraft(c,I.x,I.y,{B:chamberShip(max(0,t-3.2)),scale:1.7,t:T,arm:1,look:{x:1,y:0},tier:1,mood:'happy',tilt:.16,lag:-1.4});c.restore()}
   if(I.open){drawBlast(c,I.at,false);for(const q of I.slabs)drawSlab(c,q);drawBlast(c,I.at,true)}
   for(const s of I.shots)drawBolt(c,s.x,s.y,44,7);
   drawRounds(c);
@@ -2422,9 +2431,29 @@ function armBeam(c,x0,y0,x1,y1,w0,w1,tag){const L=Math.hypot(x1-x0,y1-y0),up=x1<
 function armRam(c,x0,y0,x1,y1,w){const L=Math.hypot(x1-x0,y1-y0);c.save();c.translate(x0,y0);c.rotate(atan2(y1-y0,x1-x0));c.lineCap='round';c.fillStyle=ARMC.ink;rr(c,-3,-w/2-1.6,L*.62+4,w+3.2,2.6);c.fill();c.fillRect(L*.5,-w*.26-1.2,L*.5,w*.52+2.4);c.fillStyle=lin(c,0,-w/2,0,w/2,...ARMC.dark);rr(c,-1.6,-w/2,L*.62+1.4,w,1.8);c.fill();c.fillStyle=lin(c,0,-w*.26,0,w*.26,'#ffffff','#b4c2c8','#5f6e75');c.fillRect(L*.62,-w*.26,L*.38,w*.52);c.fillStyle='#8fa0a7';c.fillRect(L*.56,-w/2,2.2,w);for(const X of [0,L]){c.fillStyle=ARMC.ink;c.beginPath();c.arc(X,0,3.6,0,TAU);c.fill();c.fillStyle='#a9b7bc';c.beginPath();c.arc(X,0,2,0,TAU);c.fill()}c.restore()}
 function armJoint(c,x,y,r,a){c.fillStyle=ARMC.ink;c.beginPath();c.arc(x,y,r+2,0,TAU);c.fill();c.fillStyle=lin(c,x-r,y-r,x+r,y+r,...ARMC.steel);c.beginPath();c.arc(x,y,r,0,TAU);c.fill();c.fillStyle=ARMC.ink;c.beginPath();c.arc(x,y,r*.68,0,TAU);c.fill();c.fillStyle=lin(c,x-r*.6,y-r*.6,x+r*.6,y+r*.6,...ARMC.paint);c.beginPath();c.arc(x,y,r*.58,0,TAU);c.fill();c.fillStyle='#2a3236';for(let i=0;i<6;i++){const q=a+i/6*TAU;c.beginPath();c.arc(x+cos(q)*r*.84,y+sin(q)*r*.84,r*.085,0,TAU);c.fill()}c.fillStyle=ARMC.ink;c.beginPath();c.arc(x,y,r*.22,0,TAU);c.fill();c.fillStyle='rgba(255,255,255,.75)';c.beginPath();c.arc(x-r*.24,y-r*.3,r*.1,0,TAU);c.fill()}
 function armHose(c,p){for(const [w,k] of [[5.2,ARMC.ink],[3,'#2f3b41'],[.9,'rgba(200,220,228,.6)']]){c.strokeStyle=k;c.lineWidth=w;c.lineCap='round';c.beginPath();c.moveTo(p[0],p[1]);c.bezierCurveTo(...p.slice(2));c.stroke()}}
-function drawClamps(c,free,front){const T=I.ph;
-  for(const q of [-1,1]){const x=92+free*46,y=4+free*22,sway=free?0:sin(T*1.3+q)*.7;c.save();c.translate(CX,CY);c.scale(q,1);
-    if(!front){const F=122,bx=148,by=F-25,ex=172+free*8,ey=46+free*10+sway,wx=x+22,wy=y;
+/* The ship in the test chamber is drawn at the size it is shown, not blown up from the flying pictures */
+let CHAMBER=null;
+function chamberShip(anim){const id=loadout.craft,sk=loadout.paint||0,q=clamp(Math.ceil(1.7*view*2)/2,2,5),key=id+sk+'@'+q;if(!CHAMBER||CHAMBER.key!==key){const [,,w,h]=FBOX,pw=Math.round(w*q),ph=Math.round(h*q),mk=()=>{const k=document.createElement('canvas');k.width=pw;k.height=ph;return k},F={...FLIGHT[id],n:1,at:FLIGHT[id].at},B={key,id,sk,S:shipOf(id,sk),q,pw,ph,n:1,cols:1,done:1,F,work:mk(),back:mk(),front:mk(),scratch:mk(),at:null};B.bc=B.back.getContext('2d');B.fc=B.front.getContext('2d');B.wc=B.work.getContext('2d');B.sc=B.scratch.getContext('2d');CHAMBER=B}
+  const B=CHAMBER,T=B.F.T+(anim||0);if(anim!==undefined&&(B.at===null||B.at!==T&&frameNo%[2,3,4][Q.now]===0)){B.bc.clearRect(0,0,B.pw,B.ph);B.fc.clearRect(0,0,B.pw,B.ph);flyPicture(B,B.bc,B.fc,0,0,T,B.S);B.at=T}return B}
+/* the same ship with the lid on and every light burning */
+function litShut(B){if(B.lit)return B.lit;const e=document.createElement('canvas');e.width=B.pw;e.height=B.ph;const c=e.getContext('2d');c.scale(B.q,B.q);c.translate(-FBOX[0],-FBOX[1]);flyFrame(c,B.id,B.sk,B.F.T,B.S);return B.lit=e}
+/* where to take hold of each ship: [across, down, angle] for the left arm and the right arm, measured outwards from the middle.
+   The jaws then feel for the hull above and below that spot and close on it */
+const GRIP={scout:[[83,0,0],[83,0,0]],manta:[[84,-10,-.12],[84,0,.1]],pill:[[78,-6,-.1],[78,10,.12]],acorn:[[60,8,0],[60,8,0]],claw:[[76,13.4,.06,6.6],[76,13.4,.06,6.6]],scrappy:[[70,0,0],[70,4,0]],nautilus:[[88,-2,0],[62,20,.3]],halo:[[88,0,0],[88,0,0]],delta:[[72,14,.1],[86,2,0]],prism:[[64,1,0,24],[66,2,0,24]],sport:[[82,8,.05],[82,8,.05]]},HELD=new Map();
+function gripOf(id){let R=HELD.get(id);if(R)return R;const B=chamberShip(),im=bakeShut(B),z=3,k=document.createElement('canvas');k.width=FBOX[2]*z;k.height=FBOX[3]*z;const d=k.getContext('2d',{willReadFrequently:true});d.drawImage(im,0,0,k.width,k.height);const D=d.getImageData(0,0,k.width,k.height).data,solid=(x,y)=>{const X=Math.round((x/1.7-FBOX[0])*z),Y=Math.round((y/1.7-FBOX[1])*z);return X>=0&&Y>=0&&X<k.width&&Y<k.height&&D[(Y*k.width+X)*4+3]>170};
+  R=[-1,1].map((q,n)=>{const [x,y,a,most=40]=GRIP[id][n],ca=cos(a),sa=sin(a),hop=id==='prism'?7:1.4,feel=(l,s)=>{const px=x+l*ca,py=y+l*sa;let g=0;while(g<most&&(solid(q*(px-s*sa*g),py+s*ca*g)||solid(q*(px-s*sa*(g+hop)),py+s*ca*(g+hop))))g+=.35;return g},side=s=>{const m=feel(0,s),f=l=>{const g=feel(l,s);return g<1?m:clamp(g,m-7,m+7)};return[f(-5),m,f(5)]};return{x,y,a,up:side(-1),dn:side(1)}});HELD.set(id,R);return R}
+/* one jaw. P: how far out the hull is at the tip, middle and heel of the pad; open: how far it has let go */
+function jaw(c,s,P,open){const g=max(P[0],P[1],P[2]),o=open*(16+g*.3),y0=P[0]+o*1.25,y2=P[2]+o,w=6.4+min(3,g*.08);c.save();c.scale(1,s);
+  const out=()=>{c.beginPath();c.moveTo(-7,y0+2.2);c.lineTo(6,y2+2.2);c.lineTo(8.6,max(4,y2-1));c.lineTo(13,max(2,min(7,y2-5)));c.lineTo(25,2);c.lineTo(27,10);c.quadraticCurveTo(24,y2+w+4,14,y2+w+4.6);c.quadraticCurveTo(4,y2+w+3,-6,y0+w+.6);c.quadraticCurveTo(-10,y0+w-1.4,-10,y0+3.4);c.closePath()};
+  out();c.lineJoin='round';c.strokeStyle=ARMC.ink;c.lineWidth=4;c.stroke();const t=max(y0,y2)+w+5;c.fillStyle=s<0?lin(c,0,t,0,0,...ARMC.steel):lin(c,0,0,0,t,'#aebbc0','#6b7a80','#2f3a3f');c.fill();c.save();out();c.clip();c.strokeStyle=s<0?'rgba(255,255,255,.75)':'rgba(255,255,255,.2)';c.lineWidth=1.4;c.beginPath();c.moveTo(-9,y0+w-.8);c.quadraticCurveTo(4,y2+w+1.8,14,y2+w+3.2);c.quadraticCurveTo(23,y2+w+3,26,10);c.stroke();c.restore();
+  // rubber pad, following the line of the hull
+  c.beginPath();c.moveTo(-10,y0-.9);c.quadraticCurveTo(0,(P[1]+o*1.1)*2-(y0+y2)/2-.9,8.6,y2-.9);c.lineTo(8.6,y2+3.4);c.lineTo(-10,y0+3.6);c.closePath();c.fillStyle='#14181a';c.fill();c.strokeStyle='#465257';c.lineWidth=.8;c.beginPath();for(let i=0;i<6;i++){const u=(i+.5)/6,X=lerp(-9.4,8,u),Y=lerp(y0,y2,u);c.moveTo(X,Y);c.lineTo(X-.4,Y+3)}c.stroke();
+  for(const [X,Y] of [[13,y2*.5+w*.6+4],[20,min(8,y2*.4+7)]]){c.fillStyle=ARMC.ink;c.beginPath();c.arc(X,Y,2,0,TAU);c.fill();c.fillStyle='#c3ced2';c.beginPath();c.arc(X-.2,Y-.2,1.1,0,TAU);c.fill()}c.restore()}
+function drawClamps(c,free,front){const T=I.ph,H2=gripOf(loadout.craft);
+  for(const q of [-1,1]){const A=H2[q<0?0:1],a=A.a+free*.55,hx=A.x+free*(128-A.x*.95),hy=A.y+free*22,ca=cos(a),sa=sin(a),wx=hx+37*ca,wy=hy+37*sa;c.save();c.translate(CX,CY);c.scale(q,1);
+    if(!front){const F=122,bx=148,by=F-25,L1=57,L2=70;
+      // the elbow goes wherever two solid beams would put it
+      let dx=wx-bx,dy=wy-by,d=Math.hypot(dx,dy),dd=clamp(d,16,L1+L2-.5),m=(L1*L1-L2*L2+dd*dd)/(2*dd),h=Math.sqrt(max(0,L1*L1-m*m)),ux=dx/d,uy=dy/d,ex=bx+ux*m-uy*h,ey=by+uy*m+ux*h;if(ex<bx+ux*m){ex=bx+ux*m+uy*h;ey=by+uy*m-ux*h}ey+=free?0:sin(T*1.3+q)*.4;
       // turntable bolted to the floor
       c.fillStyle='rgba(0,0,0,.35)';c.beginPath();c.ellipse(bx,F+1,38,4,0,0,TAU);c.fill();c.fillStyle=ARMC.ink;rr(c,bx-33,F-10,66,12,2);c.fill();hbar(c,bx-31,F-8,62,8);c.fillStyle=ARMC.ink;poly(c,[bx-23,F-10,bx-16,F-34,bx+16,F-34,bx+23,F-10]);c.fill();c.fillStyle=lin(c,bx-20,0,bx+20,0,'#4d5b62','#aab8bd','#5d6b71','#262f33');poly(c,[bx-20.6,F-11,bx-14.4,F-32,bx+14.4,F-32,bx+20.6,F-11]);c.fill();c.fillStyle='rgba(8,12,14,.55)';c.fillRect(bx-19,F-16,38,2);
       armHose(c,[bx+14,F-14,bx+40,F-30,ex+22,ey+34,ex+8,ey+6]);
@@ -2433,10 +2462,10 @@ function drawClamps(c,free,front){const T=I.ph;
       armRam(c,lerp(bx,ex,.5)-6,lerp(by,ey,.5),lerp(ex,wx,.52),lerp(ey,wy,.52)+7,6);
       armBeam(c,ex,ey,wx,wy,15,11);armJoint(c,bx,by,11.5,.2);armJoint(c,ex,ey,12.5,T*.05);
       const on=free?sin(T*22)>0:sin(T*2.4+q)>-.5,k=free?'#ff5a48':C.energy;c.fillStyle=ARMC.ink;rr(c,ex-4,ey-24,8,9,2);c.fill();c.fillStyle=on?k:'#26433c';c.beginPath();c.arc(ex,ey-19.5,2.6,0,TAU);c.fill();if(on)glow(c,ex,ey-19.5,15,k,.8)}
-    else{c.translate(x,y);c.rotate(free*.6);
-      // two jaws with rubber pads, closed on the rim of the hull
-      for(const s of [-1,1]){c.save();c.translate(15,s*5);c.rotate(s*free*-.55);c.scale(1,s);const J=()=>{c.beginPath();c.moveTo(4,-3);c.lineTo(4,6);c.quadraticCurveTo(-4,14,-15,11.5);c.lineTo(-24,8);c.lineTo(-22.5,3.4);c.lineTo(-12,4.6);c.quadraticCurveTo(-6,3,-3,-3);c.closePath()};J();c.strokeStyle=ARMC.ink;c.lineWidth=4;c.lineJoin='round';c.stroke();c.fillStyle=s<0?lin(c,0,12,0,-2,...ARMC.steel):lin(c,0,-2,0,12,'#a9b7bc','#66757b','#2f3a3f');c.fill();c.fillStyle='#15191b';poly(c,[-23.6,7.6,-22.4,1.6,-11.5,2.6,-11.5,6]);c.fill();c.strokeStyle='#3f4a4e';c.lineWidth=.8;c.beginPath();for(let i=0;i<4;i++){c.moveTo(-21+i*2.7,2.4);c.lineTo(-21.4+i*2.7,6.4)}c.stroke();c.fillStyle='#22292c';c.beginPath();c.arc(-2.6,6.6,1.7,0,TAU);c.fill();c.restore()}
-      c.fillStyle=ARMC.ink;rr(c,10,-11,17,22,4);c.fill();c.fillStyle=lin(c,0,-9,0,9,...ARMC.paint);rr(c,12,-9,13,18,2.6);c.fill();c.fillStyle='rgba(20,22,24,.85)';c.fillRect(17,-9,2.6,18);c.fillRect(21.4,-9,1.5,18);armJoint(c,26,0,6.6,.4)}
+    else{c.translate(hx,hy);c.rotate(a);const g=max(...A.up,...A.dn),b=clamp(9+g*.18,9,14);
+      if(!free)for(const [s,P] of [[-1,A.up],[1,A.dn]]){c.save();c.globalAlpha*=.3;c.strokeStyle='#05070a';c.lineWidth=3;c.lineCap='round';c.beginPath();c.moveTo(-10,s*(P[0]-1.8));c.quadraticCurveTo(0,s*(P[1]*2-(P[0]+P[2])/2-1.8),7,s*(P[2]-1.8));c.stroke();c.restore()}
+      jaw(c,1,A.dn,free);jaw(c,-1,A.up,free);
+      c.fillStyle=ARMC.ink;rr(c,20,-b-2,18,b*2+4,4);c.fill();c.fillStyle=lin(c,0,-b,0,b,...ARMC.paint);rr(c,22,-b,14,b*2,2.6);c.fill();c.fillStyle='rgba(20,22,24,.85)';c.fillRect(27,-b,2.6,b*2);c.fillRect(31.4,-b,1.5,b*2);armJoint(c,37,0,6.6,.4)}
     c.restore()}
 }
 const SECT=tile(180,H,c=>{concrete(c,20,0,160,H,'#6f7b7f','#465257');c.fillStyle='rgba(0,0,0,.45)';c.fillRect(4,0,16,H);const k=c.createLinearGradient(20,0,60,0);k.addColorStop(0,'rgba(255,255,255,.16)');k.addColorStop(1,'rgba(255,255,255,0)');c.fillStyle=k;c.fillRect(20,0,40,H);
@@ -3092,14 +3121,14 @@ let bakeTick=0;
 function keepBaking(){if(!NEW_SHIPS)return;const B=bake(loadout.craft,loadout.paint||0);if(B.done<B.n){if(++bakeTick%(G.state==='play'?9:3)===0)bakeStep(B)}else{const A=hero(),k=keyOf(A)+B.id+B.sk;if(readied!==k){readied=k;const d=document.createElement('canvas').getContext('2d');drawAlienBody(d,0,0,0,{pose:'fly',wave:0,look:{x:0,y:0}});drawAlien(d,A,0,0,{look:{x:0,y:0},arm:1,tier:1})}}}
 let readied=''; // the crash scene's pictures, made before they are needed
 function drawCraft(c,x,y,o){if(!NEW_SHIPS){drawFlat(c,x,y,o);return}
-  const B=bake(o.craft||loadout.craft,o.paint??loadout.paint??0),S=B.S,A=hero(),t=o.t||0,pop=o.pop??1,s=o.scale||1,pw0=o.power??1,dmg=o.dmg||0,[bx,by,bw,bh]=FBOX;
+  const B=o.B||bake(o.craft||loadout.craft,o.paint??loadout.paint??0),S=B.S,A=hero(),t=o.t||0,pop=o.pop??1,s=o.scale||1,pw0=o.power??1,dmg=o.dmg||0,[bx,by,bw,bh]=FBOX;
   c.save();c.translate(x,y);c.scale(s,s);c.rotate(o.tilt||0);
   c.save();c.globalAlpha*=pw0;glow(c,0,22,56,S.lamp,.42+.08*sin(t*18)+(o.tier>=3?.12:0));c.restore();
   const i=B.done<B.n?floor(abs(t)/B.F.D*B.n)%B.done:floor(mod(t/B.F.D,1)*B.n),sx=i%B.cols*B.pw,sy=floor(i/B.cols)*B.ph,D=pw0<1?bakeDark(B):null;
   // one layer of the ship, scorched and bitten if it has been hit
   const lay=(sheet,n)=>{const put=q=>{if(D){q.drawImage(D[n],bx,by,bw,bh);if(pw0<=0)return;q.save();q.globalAlpha*=pw0}q.drawImage(sheet,sx,sy,B.pw,B.ph,bx,by,bw,bh);if(D)q.restore()};if(!dmg){put(c);return}
     const q=B.sc;q.setTransform(1,0,0,1,0,0);q.globalAlpha=1;q.globalCompositeOperation='source-over';q.clearRect(0,0,B.pw,B.ph);q.setTransform(B.q,0,0,B.q,-bx*B.q,-by*B.q);put(q);q.globalCompositeOperation='source-atop';q.save();q.translate(0,8);drawHullDamage(q,S,dmg,t,'skin');q.restore();if(dmg>=3){q.globalCompositeOperation='destination-out';q.fillStyle='#000';q.beginPath();poly2(q,BITE2,0);q.fill()}q.globalCompositeOperation='source-over';c.drawImage(B.scratch,bx,by,bw,bh)};
-  if(o.shut>=1){c.drawImage(bakeShut(B),bx,by,bw,bh);c.restore();return}
+  if(o.shut>=1){c.drawImage(bakeShut(B),bx,by,bw,bh);if(o.lit>0){c.save();c.globalAlpha*=o.lit;c.drawImage(litShut(B),bx,by,bw,bh);glow(c,0,22,56,S.lamp,.4+.1*sin(t*3));c.restore()}c.restore();return}
   lay(B.back,0);
   if(pop>.01){c.save();c.beginPath();c.rect(-80,-120,160,106);c.ellipse(0,-14,17.5,5.4,0,0,PI);c.clip();drawAlien(c,A,0,-13+(1-pop)*50,o);c.restore()}
   lay(B.front,1);
@@ -8002,7 +8031,7 @@ function update(dt){
   }
 }
 function draw(){
-  g.setTransform(view,0,0,view,0,0);SAFE_AT[0]=12+SFL;BUTTONS[0].x=WW-42-SFR;BUTTONS[1].x=WW-104-SFR;const mid=f=>{g.save();g.translate(MXX,0);f(g);g.restore()};if(G.ward){mid(drawWard);drawNews(g);return}g.fillStyle='#0b0e10';g.fillRect(0,0,WW,H);
+  g.setTransform(view,0,0,view,0,0);SAFE_AT[0]=12+SFL;for(const b of BUTTONS)b.x=WW-SFR-(b.id==='pause'?42:b.id==='mute'?104:G.state==='play'?166:42);const mid=f=>{g.save();g.translate(MXX,0);f(g);g.restore()};if(G.ward){mid(drawWard);drawNews(g);return}g.fillStyle='#0b0e10';g.fillRect(0,0,WW,H);
   g.save();if(G.shake>.3&&!calm)g.translate(rnd(-1,1)*G.shake,rnd(-1,1)*G.shake*.7);
   if(G.state==='title'||G.state==='intro')mid(drawIntro);else drawLevel(g);g.restore();
   if(G.flash>0){g.save();g.globalAlpha=G.flash*(calm?.3:.75);g.fillStyle=G.flashCol||'#fff3d6';g.fillRect(0,0,WW,H);g.restore()}
