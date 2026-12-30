@@ -1,0 +1,11 @@
+Alien Escape: Firebase settings. Keep this file next to index.html.
+These settings are meant to be public. The security rules are what protect the scores.
+
+const firebaseConfig = {
+  apiKey: "AIzaSyDvVwUhHjyI19FRvadwOwbdB-jq_StffCU",
+  authDomain: "alien-escape-2f256.firebaseapp.com",
+  projectId: "alien-escape-2f256",
+  storageBucket: "alien-escape-2f256.firebasestorage.app",
+  messagingSenderId: "925160806575",
+  appId: "1:925160806575:web:ef8c2e9d1df4808d6c9c5a"
+};
